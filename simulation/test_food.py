@@ -25,3 +25,11 @@ class ChainTests(unittest.TestCase):
             self.assertFalse(f.ready(LOT, 20, replace(self.report, **{field: 0})))
 
     report = f.Welfare("L1", 10, 80, True, True, True, True)
+
+    route = f.Route("station", 200, 200, 500, 500, True)
+
+    def test_zone(self):
+        self.assertTrue(self.route.available())
+        for bad in ({"distance_m": 201}, {"distance_m": -1}, {"payload_g": 501},
+                    {"allowed": False}, {"capacity_g": True}, {"destination": ""}):
+            self.assertFalse(replace(self.route, **bad).available())

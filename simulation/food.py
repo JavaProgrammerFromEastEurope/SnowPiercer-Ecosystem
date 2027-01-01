@@ -46,3 +46,20 @@ def ready(lot, now, report=None):
             and report.observed <= now < report.valid_until
             and all(x is True for x in (report.nutrition, report.water,
                                          report.sanitation, report.health)))
+
+
+@dataclass(frozen=True)
+class Route:
+    destination: str
+    distance_m: int
+    service_radius_m: int
+    payload_g: int
+    capacity_g: int
+    allowed: bool
+
+    def available(self):
+        return (label(self.destination) and self.allowed is True
+                and all(natural(x, 1) for x in (self.distance_m, self.service_radius_m,
+                                                self.payload_g, self.capacity_g))
+                and self.distance_m <= self.service_radius_m
+                and self.payload_g <= self.capacity_g)
