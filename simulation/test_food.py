@@ -46,3 +46,17 @@ class ChainTests(unittest.TestCase):
         self.assertTrue(market.reserve(self.order, self.report))
         self.assertFalse(market.reserve(replace(self.order, key="B"), self.report))
         self.assertFalse(market.reserve(replace(self.order, cents=50), self.report))
+
+    def test_pay(self):
+        m = f.Market()
+        self.assertTrue(m.reserve(self.order, self.report))
+        for args in (("bad", "R", 450, 25), ("order-A", "R", 449, 25),
+                     ("order-A", "", 450, 25), ("order-A", "R", 450, 19),
+                     ("order-A", "R", 450, 80)):
+            self.assertFalse(m.pay(*args, self.report))
+        for _ in range(2):
+            self.assertTrue(m.pay("order-A", "R", 450, 25, self.report))
+        self.assertFalse(m.pay("order-A", "R2", 450, 25, self.report))
+        crop = replace(LOT, code="L2", kind="crop")
+        self.assertTrue(m.reserve(replace(self.order, key="B", lot=crop)))
+        self.assertFalse(m.pay("B", "R", 450, 26))

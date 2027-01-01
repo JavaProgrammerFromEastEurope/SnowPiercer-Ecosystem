@@ -78,6 +78,8 @@ class Market:
     """Single-threaded, in-memory scenario. Times are integer model ticks."""
     def __init__(self):
         self._orders = {}
+        self._paid = {}
+        self._receipts = set()
 
     def reserve(self, order, report=None):
         if not (isinstance(order, Order) and label(order.key)
@@ -89,4 +91,18 @@ class Market:
         if any(o.lot.code == order.lot.code for o in self._orders.values()):
             return False
         self._orders[order.key] = order
+        return True
+
+    def pay(self, key, receipt, cents, now, report=None):
+        if not (label(key) and label(receipt) and natural(cents, 1) and natural(now)):
+            return False
+        order = self._orders.get(key)
+        if not order or order.cents != cents or now < order.created:
+            return False
+        if key in self._paid:
+            return self._paid[key] == (receipt, now)
+        if not ready(order.lot, now, report) or receipt in self._receipts:
+            return False
+        self._paid[key] = (receipt, now)
+        self._receipts.add(receipt)
         return True
