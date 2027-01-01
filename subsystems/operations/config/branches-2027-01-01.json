@@ -1,0 +1,60 @@
+{
+  "schema": "snowpiercer.branch-catalog.v1",
+  "asOf": "2027-01-01",
+  "modules": [
+    {
+      "moduleId": "SP-SW",
+      "branch": "module/trainos",
+      "sha": "8747641128fb01850b26906e3930c04c767b8c24",
+      "baseline": "v107"
+    },
+    {
+      "moduleId": "SP-RAIL",
+      "branch": "module/rail-system",
+      "sha": "ae88b4e80e3801c75698ad66ca5b4258159e2f26",
+      "baseline": "RAIL-TRUST-015"
+    },
+    {
+      "moduleId": "SP-ENERGY",
+      "branch": "module/energy",
+      "sha": "30cea21f3c91edfa52261f3fc7135d4d2a206aea",
+      "baseline": "ENERGY-CORE-020"
+    },
+    {
+      "moduleId": "SP-LIFE",
+      "branch": "module/life-support",
+      "sha": "6d7629627ab4dd56dfcd51e5a991912cd5e5eed0",
+      "baseline": "LIFE-CORE-021"
+    },
+    {
+      "moduleId": "SP-LOG",
+      "branch": "module/logistics",
+      "sha": "686fbe5ec001fa8a38849c374cf6b11b48f03104",
+      "baseline": "LOG-CORE-021"
+    },
+    {
+      "moduleId": "SP-SAFE",
+      "branch": "module/security",
+      "sha": "f27357d55c8ae2ab2b8600d151b885ff89e3574f",
+      "baseline": "SP-SAFE v0.1.0"
+    },
+    {
+      "moduleId": "SP-AI",
+      "branch": "module/ai-cognition",
+      "sha": "35344d9ad0cd06ba2e244d09ff026169dbce923e",
+      "baseline": "AI-CORE-021"
+    },
+    {
+      "moduleId": "SP-ISLAND",
+      "branch": "module/island",
+      "sha": "3d930a11bc37c8eb6365fb9f04133195f7e858c2",
+      "baseline": "ISLAND-GEO-022"
+    },
+    {
+      "moduleId": "SP-OPS",
+      "branch": "module/integration-operations",
+      "sha": "761b45c772cec1a91531235aecb46b21aa09ab59",
+      "baseline": "SP-OPS v0.1.0"
+    }
+  ]
+}

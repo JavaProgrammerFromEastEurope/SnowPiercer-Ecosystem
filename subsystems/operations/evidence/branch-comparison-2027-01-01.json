@@ -1,0 +1,43 @@
+{
+  "schema": "snowpiercer.branch-comparison.v1",
+  "compared": 9,
+  "differences": [
+    {
+      "moduleId": "SP-ENERGY",
+      "branch": "module/energy",
+      "sha": "30cea21f3c91edfa52261f3fc7135d4d2a206aea",
+      "baseline": "ENERGY-CORE-020",
+      "archived": "ENERGY-CORE-021"
+    },
+    {
+      "moduleId": "SP-ISLAND",
+      "branch": "module/island",
+      "sha": "3d930a11bc37c8eb6365fb9f04133195f7e858c2",
+      "baseline": "ISLAND-GEO-022",
+      "archived": "ISLAND-GEO-021"
+    },
+    {
+      "moduleId": "SP-RAIL",
+      "branch": "module/rail-system",
+      "sha": "ae88b4e80e3801c75698ad66ca5b4258159e2f26",
+      "baseline": "RAIL-TRUST-015",
+      "archived": "RAIL-TRUST-011"
+    },
+    {
+      "moduleId": "SP-SAFE",
+      "branch": "module/security",
+      "sha": "f27357d55c8ae2ab2b8600d151b885ff89e3574f",
+      "baseline": "SP-SAFE v0.1.0",
+      "archived": "No standalone security baseline in supplied ZIP"
+    },
+    {
+      "moduleId": "SP-SW",
+      "branch": "module/trainos",
+      "sha": "8747641128fb01850b26906e3930c04c767b8c24",
+      "baseline": "v107",
+      "archived": "v101 (archived snapshot; not a claim about current release)"
+    }
+  ],
+  "decision": "NO_GO",
+  "operationalReady": false
+}
