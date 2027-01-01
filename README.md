@@ -2,6 +2,12 @@
 
 An ongoing, multi-subsystem project. **TrainOS** is one of the ecosystem subsystems, not the complete ecosystem. This repository contains distinct module branches and a central integration branch.
 
+## Roadmap 2027–2031
+
+[План на 60 месяцев](roadmap/2027-2031/README.md) · [Календарь для локального просмотра](roadmap/2027-2031/SnowPiercer_Calendar_2027-2031.html) · [Архив с ежедневными задачами](roadmap/2027-2031/SnowPiercer_Roadmap_2027-2031.zip)
+
+С 1 января 2027 года запланировано шесть изменений в день на всю экосистему. Календарь содержит 10 956 плановых позиций. Фактическое выполнение подтверждают коммиты и результаты проверок в ветках модулей. Для локального просмотра скачайте HTML и откройте его в браузере.
+
 ## Главная страница и обзор
 
 - **[Главная страница / Archived Workspace](TrainOS-Workspace/site/index.html)** — authentic uploaded website snapshot with `#overview` and `#domains` sections.
