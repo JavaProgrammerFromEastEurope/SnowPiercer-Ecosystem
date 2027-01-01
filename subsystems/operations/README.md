@@ -12,3 +12,10 @@ python3 -W error::ResourceWarning -W error::DeprecationWarning -m unittest disco
 Default assessment: `verification/ops-assessment.json`. Exit 0 means all referenced local files are present and no digest mismatch was found; **it does not indicate GO**. Exit 2 means missing/mismatched/unsafe local evidence. Any assessment remains `decision: NO_GO` and `operationalReady: false`.
 
 Canonical snapshot: `config/catalog.json`; interface proposals: `contracts/interfaces.json`; design and gates: `docs/`. The existing six independent integration probes remain in `integration/` unchanged. There is no external protected root, MAC validation, physical HIL, signed approval or certified production deployment.
+
+## SP-OPS v0.2.0 · SP-00001
+
+From the repository root, run `python -m subsystems.operations.branch_catalog`
+to validate and print the nine branch pins captured before the first roadmap
+changes on 2027-01-01. The command works offline. Pins describe that date,
+not the current heads. The archived ECO-001 catalog remains unchanged.
