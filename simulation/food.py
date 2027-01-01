@@ -63,3 +63,30 @@ class Route:
                                                 self.payload_g, self.capacity_g))
                 and self.distance_m <= self.service_radius_m
                 and self.payload_g <= self.capacity_g)
+
+
+@dataclass(frozen=True)
+class Order:
+    key: str
+    lot: Lot
+    route: Route
+    cents: int
+    created: int
+
+
+class Market:
+    """Single-threaded, in-memory scenario. Times are integer model ticks."""
+    def __init__(self):
+        self._orders = {}
+
+    def reserve(self, order, report=None):
+        if not (isinstance(order, Order) and label(order.key)
+                and natural(order.cents, 1) and isinstance(order.route, Route)
+                and order.route.available() and ready(order.lot, order.created, report)):
+            return False
+        if order.key in self._orders:
+            return self._orders[order.key] == order
+        if any(o.lot.code == order.lot.code for o in self._orders.values()):
+            return False
+        self._orders[order.key] = order
+        return True

@@ -33,3 +33,16 @@ class ChainTests(unittest.TestCase):
         for bad in ({"distance_m": 201}, {"distance_m": -1}, {"payload_g": 501},
                     {"allowed": False}, {"capacity_g": True}, {"destination": ""}):
             self.assertFalse(replace(self.route, **bad).available())
+
+    order = f.Order("order-A", LOT, route, 450, 20)
+
+    def test_inventory(self):
+        market = f.Market()
+        self.assertFalse(market.reserve(self.order))
+        self.assertFalse(market.reserve(replace(self.order, cents=0), self.report))
+        closed = replace(self.route, allowed=False)
+        self.assertFalse(market.reserve(replace(self.order, route=closed), self.report))
+        self.assertTrue(market.reserve(self.order, self.report))
+        self.assertTrue(market.reserve(self.order, self.report))
+        self.assertFalse(market.reserve(replace(self.order, key="B"), self.report))
+        self.assertFalse(market.reserve(replace(self.order, cents=50), self.report))
