@@ -47,7 +47,7 @@ def main() -> int:
         checks.append({'name': 'production_always_fail_closed', 'passed': blocked})
     passed = all(check['passed'] is True for check in checks)
     print(json.dumps({'schema': 'snowpiercer.integration-probe.v1', 'moduleId': 'SP-SAFE',
-                      'stageId': 'SECURITY-v0.1.0', 'correlationId': correlation,
+                      'stageId': 'SECURITY-v0.2.0', 'correlationId': correlation,
                       'status': 'ok' if passed else 'failed', 'checks': checks,
                       'operationalReady': False}, sort_keys=True))
     return 0 if passed else 1

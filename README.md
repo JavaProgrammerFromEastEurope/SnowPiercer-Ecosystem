@@ -1,4 +1,4 @@
-# SnowPiercer Security — v0.1.0 (SP-SAFE)
+# SnowPiercer Security — v0.2.0 (SP-SAFE)
 
 **Separate baseline module** developed from the supplied `TrainOS_Workspace(5).zip`,
 which listed Security as an independent direction but contained no Security source.
@@ -21,7 +21,7 @@ no use for train, energy, life-support, actuator, or other physical control is a
 ## Reproduce (Python >=3.11, stdlib only)
 
 ```sh
-cd subsystems/security
+# Run from the module/security repository root
 PYTHONPATH=. python -W error::ResourceWarning -W error::DeprecationWarning -m unittest discover -s tests -v
 PYTHONPATH=. python -W error::ResourceWarning -W error::DeprecationWarning integration_probe.py --correlation-id SEC-local-001
 ```
@@ -41,3 +41,12 @@ been made in this workspace.
 
 See `docs/REQUIREMENTS.md`, `docs/ARCHITECTURE.md`, `docs/THREAT_MODEL.md`,
 `docs/ASSURANCE.md`, and `contracts/SP-IC-004.security-v0.1.schema.json`.
+
+## SP-00005 · v0.2.0
+
+Use `sim.verify_decision(original_request, received_decision)` before consuming
+a simulation receipt. It verifies the local journal and matches the exact
+request and result against the referenced record. Missing or substituted links
+yield a non-executable DENY. Invalid requests and unavailable storage raise
+RequestRejected and AdmissionUnavailable respectively. Neither permits use.
+The existing policy version SEC-POLICY-0.1 is unchanged.

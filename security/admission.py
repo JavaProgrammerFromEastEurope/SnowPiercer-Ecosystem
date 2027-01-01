@@ -187,6 +187,53 @@ class LocalSimulation:
             except sqlite3.Error as exc:
                 raise AdmissionUnavailable('AUDIT_READ_FAILED') from exc
 
+    def verify_decision(self, request: dict, decision: dict) -> dict:
+        """Check a received SP-IC-004 decision against its original request and audit.
+
+        A DENY here is a local validation result. It cannot serve as a receipt.
+        Corrupt or inaccessible storage raises AdmissionUnavailable as in admit().
+        """
+        denied = {"decision": "DENY", "reason": "INVALID_AUDIT_LINK",
+                  "authority": "SIMULATION_ONLY", "operationalReady": False,
+                  "executable": False}
+        req = validate_request(request)
+        if type(decision) is not dict:
+            return denied
+        received = decision.copy()
+        ref = received.get("audit_ref")
+        if type(ref) is not str or not re.fullmatch(r"security-sim://audit/[0-9a-f]{64}", ref):
+            return denied
+        digest = ref.rsplit("/", 1)[1]
+        with self._thread_lock:
+            try:
+                con = self._connect()
+                try:
+                    con.execute("BEGIN")
+                    self._verify(con)
+                    row = con.execute(
+                        "SELECT payload FROM audit_events WHERE request_id=? AND digest=?",
+                        (req["request_id"], digest)).fetchone()
+                    con.execute("COMMIT")
+                finally:
+                    con.close()
+            except sqlite3.Error as exc:
+                raise AdmissionUnavailable("AUDIT_READ_FAILED") from exc
+        if row is None:
+            return denied
+        record = json.loads(row[0])
+        if (record.get("request") != req or record.get("executable") is not False
+                or record.get("operationalReady") is not False
+                or record.get("authority") != "SIMULATION_ONLY"
+                or record.get("decision") not in ("ALLOW", "DENY")):
+            return denied
+        expected = {**req, "audit_ref": ref,
+                    **{k: v for k, v in record.items() if k != "request"}}
+        if (received.keys() != expected.keys()
+                or any(type(received[k]) is not type(v) or received[k] != v
+                       for k, v in expected.items())):
+            return denied
+        return expected
+
     def admit(self, request: dict, *, simulated_broker_principal: str) -> dict:
         """Record and return a NON-EXECUTABLE simulation decision.
 
@@ -224,6 +271,11 @@ class LocalSimulation:
                                       hashlib.sha256).hexdigest()
                     con.execute('INSERT INTO audit_events(request_id, payload, previous, digest) '
                                 'VALUES (?, ?, ?, ?)', (req['request_id'], payload, previous, digest))
+                    stored = con.execute(
+                        'SELECT payload, previous, digest FROM audit_events WHERE request_id=?',
+                        (req['request_id'],)).fetchone()
+                    if stored != (payload, previous, digest):
+                        raise AdmissionUnavailable('AUDIT_WRITE_FAILED')
                     con.execute('COMMIT')
                     self._last_tip = digest
                 except BaseException:
