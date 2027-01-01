@@ -23,3 +23,26 @@ class Lot:
                 and self.kind in ("crop", "fish", "livestock", "poultry")
                 and self.quality_ok is True and natural(now)
                 and natural(self.expires) and now < self.expires)
+
+
+@dataclass(frozen=True)
+class Welfare:
+    lot: str
+    observed: int
+    valid_until: int
+    nutrition: bool
+    water: bool
+    sanitation: bool
+    health: bool
+
+
+def ready(lot, now, report=None):
+    if not isinstance(lot, Lot) or not lot.eligible(now):
+        return False
+    if lot.kind == "crop":
+        return True
+    return (isinstance(report, Welfare) and report.lot == lot.code
+            and natural(report.observed) and natural(report.valid_until)
+            and report.observed <= now < report.valid_until
+            and all(x is True for x in (report.nutrition, report.water,
+                                         report.sanitation, report.health)))
