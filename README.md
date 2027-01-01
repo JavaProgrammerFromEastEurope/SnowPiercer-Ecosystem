@@ -38,6 +38,39 @@ Run the archived HTML locally with a static file server if you want the app's na
 
 **Source recovery update (16 November 2026):** The exact user-uploaded TrainOS v107 and ISLAND-GEO-022 ZIP bytes have now been recovered and verified locally against their cumulative file manifests. TrainOS v107 SHA-256 `661c0346721f7aa3ace1572430f4259d78bba722c3c4eab540de05eaa36ac284`; Island 022 SHA-256 `e71d3d78c79dcea71e151c9d34d10b460a61b0a782eb927042f1c286dab42ce9`. The GitHub module branches have **not** yet been updated with these sources. RAIL-TRUST-016 exact ZIP remains unavailable; RAIL-TRUST-015 is not a substitute. Full current-host TrainOS strict regressions now show 3×1,533 PASS after preserving two diagnostic harness FAILs and one interrupted attempt; the corresponding Git module source import is still PENDING. All production is NO-GO. See [source recovery evidence](AUDIT/exact-source-recovery/2026-11-16.md) and [complete full-suite evidence](AUDIT/exact-source-recovery/2026-11-16-complete-regression.md).
 
+## Compare & pull request
+
+Базовая ветка для всех девяти модулей — `SnowPiercer-Development-Orchestrator`.
+В ветке модуля сохраняйте общие файлы без изменений. Разрабатывайте и проверяйте
+модуль из его каталога. Каждый путь указан относительно корня репозитория.
+
+| Ветка | Каталог модуля |
+|---|---|
+| `module/trainos` | `trainos/` |
+| `module/integration-operations` | `subsystems/operations/` |
+| `module/security` | `subsystems/security/` |
+| `module/ai-cognition` | `subsystems/ai-cognition/` |
+| `module/rail-system` | `subsystems/rail-system/` |
+| `module/energy` | `subsystems/energy/` |
+| `module/life-support` | `subsystems/life-support/` |
+| `module/logistics` | `subsystems/logistics/` |
+| `module/island` | `subsystems/island/` |
+
+Для проверки перед push выполните из корня ветки модуля (Git 2.38+ и Python 3.9+)
+
+```sh
+git fetch origin
+python3 tools/check_module_pr.py "$(git branch --show-current)"
+```
+
+Проверка сравнивает пути от общей точки истории и моделирует трёхстороннее
+слияние без изменения рабочей копии. При конфликте синхронизируйте ветку
+через `git merge origin/SnowPiercer-Development-Orchestrator`, проверьте
+изменения и повторите тесты. После squash или rebase перед следующей работой
+также синхронизируйте ветку с базой. Общие файлы меняйте отдельным PR.
+После push в module/* GitHub Actions повторяет проверку по коду из базовой ветки.
+Готовность к слиянию не заменяет тестирование или разрешение на эксплуатацию.
+
 ## Правила разработки
 
 - Two sequential **verified functional Stages** per module, one commit per Stage with the actual module version; module-level changes are distinct from import commits.
