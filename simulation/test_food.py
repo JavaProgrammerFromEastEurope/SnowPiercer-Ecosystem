@@ -60,3 +60,22 @@ class ChainTests(unittest.TestCase):
         crop = replace(LOT, code="L2", kind="crop")
         self.assertTrue(m.reserve(replace(self.order, key="B", lot=crop)))
         self.assertFalse(m.pay("B", "R", 450, 26))
+
+    def test_delivery(self):
+        self.assertEqual(f.demo(), dict(reserved=True, unpaid="PAYMENT_REQUIRED",
+                                        paid=True, hold="QUALITY_HOLD",
+                                        event="SIMULATED_DISPATCH", repeat="DUPLICATE",
+                                        operationalReady=False))
+
+    def test_revalidate(self):
+        market = f.Market()
+        self.assertTrue(market.reserve(self.order, self.report))
+        self.assertTrue(market.pay("order-A", "R", 450, 25, self.report))
+        for now, route, event in [
+            (24, self.route, "CLOCK_HOLD"),
+            (30, replace(self.route, destination="other"), "ROUTE_HOLD"),
+            (30, replace(self.route, allowed=False), "ROUTE_HOLD"),
+            (80, self.route, "QUALITY_HOLD"),
+        ]:
+            self.assertEqual(market.dispatch("order-A", now, route, self.report,
+                                             cold_chain_ok=True), event)

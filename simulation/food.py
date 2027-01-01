@@ -80,6 +80,7 @@ class Market:
         self._orders = {}
         self._paid = {}
         self._receipts = set()
+        self._sent = set()
 
     def reserve(self, order, report=None):
         if not (isinstance(order, Order) and label(order.key)
@@ -106,3 +107,39 @@ class Market:
         self._paid[key] = (receipt, now)
         self._receipts.add(receipt)
         return True
+
+    def dispatch(self, key, now, route, report=None, *, cold_chain_ok=False):
+        """Return a model event only. A refusal never consumes the delivery."""
+        if not label(key) or key not in self._paid:
+            return "PAYMENT_REQUIRED"
+        if key in self._sent:
+            return "DUPLICATE"
+        order = self._orders[key]
+        if not natural(now) or now < self._paid[key][1]:
+            return "CLOCK_HOLD"
+        if not ready(order.lot, now, report) or cold_chain_ok is not True:
+            return "QUALITY_HOLD"
+        if not isinstance(route, Route) or route != order.route or not route.available():
+            return "ROUTE_HOLD"
+        self._sent.add(key)
+        return "SIMULATED_DISPATCH"
+
+
+def demo():
+    lot = Lot("F1", "pond-4", "fish", True, 80)
+    welfare = Welfare("F1", 1, 50, True, True, True, True)
+    route = Route("locker-2", 900, 1000, 400, 500, True)
+    order = Order("A1", lot, route, 500, 2)
+    market = Market()
+    return dict(reserved=market.reserve(order, welfare),
+                unpaid=market.dispatch("A1", 3, route, welfare, cold_chain_ok=True),
+                paid=market.pay("A1", "mock-1", 500, 4, welfare),
+                hold=market.dispatch("A1", 5, route, welfare),
+                event=market.dispatch("A1", 6, route, welfare, cold_chain_ok=True),
+                repeat=market.dispatch("A1", 7, route, welfare, cold_chain_ok=True),
+                operationalReady=False)
+
+
+if __name__ == "__main__":
+    import json
+    print(json.dumps(demo(), sort_keys=True))
