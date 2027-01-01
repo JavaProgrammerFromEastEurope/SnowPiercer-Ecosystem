@@ -19,3 +19,11 @@ From the repository root, run `python -m subsystems.operations.branch_catalog`
 to validate and print the nine branch pins captured before the first roadmap
 changes on 2027-01-01. The command works offline. Pins describe that date,
 not the current heads. The archived ECO-001 catalog remains unchanged.
+
+## SP-OPS v0.3.0 · SP-00002
+
+Run `python -m subsystems.operations.compare_branches` at the repository root.
+The [five differences](evidence/branch-comparison-2027-01-01.json) compare
+version labels by module ID. A match does not establish source identity, a
+passing regression or readiness. A newer archived Energy label does not
+make that version available in Git.
