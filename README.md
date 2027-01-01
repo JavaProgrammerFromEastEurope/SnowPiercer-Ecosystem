@@ -1,4 +1,4 @@
-# SnowPiercer Security — v0.2.0 (SP-SAFE)
+# SnowPiercer Security — v0.3.0 (SP-SAFE)
 
 **Separate baseline module** developed from the supplied `TrainOS_Workspace(5).zip`,
 which listed Security as an independent direction but contained no Security source.
@@ -50,3 +50,11 @@ request and result against the referenced record. Missing or substituted links
 yield a non-executable DENY. Invalid requests and unavailable storage raise
 RequestRejected and AdmissionUnavailable respectively. Neither permits use.
 The existing policy version SEC-POLICY-0.1 is unchanged.
+
+## SP-00006 · v0.3.0
+
+For a status display, use `sim.operational_status(original_request, receipt)`.
+A verified simulation result is reported only under `simulationDecision`.
+The outer decision stays `NO_GO` with both `operationalReady` and `executable`
+false. The status contains no reusable receipt. A missing link, invalid request
+or unavailable journal produces an unverified simulation DENY.

@@ -6,7 +6,7 @@ from pathlib import Path
 import secrets
 import tempfile
 import uuid
-from security import LocalSimulation, AdmissionUnavailable, ProductionBlocked
+from security import LocalSimulation, AdmissionUnavailable, ProductionBlocked, __version__
 
 
 def request(principal: str, resource: str, action: str, correlation: str) -> dict:
@@ -27,6 +27,15 @@ def main() -> int:
         checks.append({'name': 'nonexecutable_simulation_allow_with_audit',
                        'passed': result['decision'] == 'ALLOW' and not result['executable']
                        and result['audit_ref'].startswith('security-sim://audit/')})
+        status = sim.operational_status(positive, result)
+        checks.append({'name': 'verified_simulation_cannot_authorize_operations',
+                       'passed': status['simulationDecision'] == 'ALLOW'
+                       and status['auditVerified'] is True and status['decision'] == 'NO_GO'
+                       and status['operationalReady'] is False and status['executable'] is False})
+        incomplete = result.copy()
+        del incomplete['audit_ref']
+        checks.append({'name': 'missing_audit_ref_denied',
+                       'passed': sim.verify_decision(positive, incomplete)['decision'] == 'DENY'})
         try:
             sim.admit(positive, simulated_broker_principal='trainos-observer')
         except AdmissionUnavailable as exc:
@@ -47,7 +56,7 @@ def main() -> int:
         checks.append({'name': 'production_always_fail_closed', 'passed': blocked})
     passed = all(check['passed'] is True for check in checks)
     print(json.dumps({'schema': 'snowpiercer.integration-probe.v1', 'moduleId': 'SP-SAFE',
-                      'stageId': 'SECURITY-v0.2.0', 'correlationId': correlation,
+                      'stageId': f'SECURITY-v{__version__}', 'correlationId': correlation,
                       'status': 'ok' if passed else 'failed', 'checks': checks,
                       'operationalReady': False}, sort_keys=True))
     return 0 if passed else 1

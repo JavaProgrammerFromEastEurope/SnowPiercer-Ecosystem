@@ -234,6 +234,19 @@ class LocalSimulation:
             return denied
         return expected
 
+    def operational_status(self, request: dict, decision: dict) -> dict:
+        """Export a non-authorizing status without copying untrusted receipt fields."""
+        status = {"schema": "snowpiercer.security-status.v1", "decision": "NO_GO",
+                  "operationalReady": False, "executable": False,
+                  "simulationDecision": "DENY", "auditVerified": False}
+        try:
+            checked = self.verify_decision(request, decision)
+        except (AdmissionUnavailable, RequestRejected):
+            return status
+        if "audit_ref" in checked:
+            status.update(simulationDecision=checked["decision"], auditVerified=True)
+        return status
+
     def admit(self, request: dict, *, simulated_broker_principal: str) -> dict:
         """Record and return a NON-EXECUTABLE simulation decision.
 
