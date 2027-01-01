@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "snowpiercer-security"
+version = "0.3.0"
+description = "Simulation-only authorization and audit baseline (not a production security boundary)"
+requires-python = ">=3.11"
+
+[tool.setuptools]
+packages = ["security"]
