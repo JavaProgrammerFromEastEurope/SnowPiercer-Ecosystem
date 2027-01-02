@@ -1,7 +1,7 @@
 """In-memory train factory. All times and positions are scenario inputs."""
 from dataclasses import dataclass
 
-from simulation.food import Lot, label
+from simulation.food import Lot, label, natural, ready
 
 
 @dataclass(frozen=True)
@@ -31,3 +31,73 @@ class Registry:
             if farm and farm.kind == lot.kind:
                 return farm
         return None
+
+
+@dataclass(frozen=True)
+class Window:
+    revision: int
+    tick: int
+    position: str
+    zone: str
+    open: bool
+
+    def valid(self):
+        return (natural(self.revision) and natural(self.tick)
+                and label(self.position) and label(self.zone)
+                and type(self.open) is bool)
+
+
+@dataclass(frozen=True)
+class Arrival:
+    trip: str
+    lot: Lot
+    planned: Window
+    confirmation: str
+
+
+class Intake:
+    """A scenario supplies the latest predicted train position at handoff."""
+
+    def __init__(self, registry):
+        self.registry = registry
+        self._windows = {}
+        self._received = {}
+        self._trips = set()
+        self._confirmations = set()
+
+    def schedule(self, window):
+        if not isinstance(window, Window) or not window.valid():
+            return False
+        previous = self._windows.get(window.tick)
+        if previous and window.revision <= previous.revision:
+            return window == previous
+        self._windows[window.tick] = window
+        return True
+
+    def received(self, code):
+        return self._received.get(code)
+
+    def receive(self, arrival, now, report=None):
+        if not (isinstance(arrival, Arrival) and label(arrival.trip)
+                and label(arrival.confirmation) and natural(now)
+                and isinstance(arrival.planned, Window) and arrival.planned.valid()):
+            return "INVALID"
+        lot = arrival.lot
+        farm = self.registry.origin(lot)
+        if not farm:
+            return "SOURCE_HOLD"
+        previous = self.received(lot.code)
+        if previous == arrival:
+            return "REPLAY"
+        if previous or arrival.trip in self._trips or arrival.confirmation in self._confirmations:
+            return "CONFLICT"
+        window = arrival.planned
+        if (window != self._windows.get(now) or not window.open
+                or farm.zone != window.zone):
+            return "WINDOW_HOLD"
+        if not ready(lot, now, report):
+            return "QUALITY_HOLD"
+        self._received[lot.code] = arrival
+        self._trips.add(arrival.trip)
+        self._confirmations.add(arrival.confirmation)
+        return "ON_BOARD"

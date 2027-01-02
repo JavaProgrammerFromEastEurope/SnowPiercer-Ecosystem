@@ -1,7 +1,7 @@
 import unittest
 from dataclasses import replace
 
-from simulation.factory import Farm, Registry
+from simulation.factory import Arrival, Farm, Intake, Registry, Window
 from simulation.food import Lot
 
 
@@ -24,3 +24,43 @@ class SourceTests(unittest.TestCase):
                     dict(kind="invalid"), dict(zone="")):
             self.assertFalse(self.registry.register(replace(self.site, **bad)))
         self.assertIsNone(self.registry.origin(self.lot))
+
+
+class IntakeTests(unittest.TestCase):
+    def setUp(self):
+        registry = Registry()
+        registry.register(Farm("field", "crop", "north", True))
+        self.stock = Intake(registry)
+        self.slot = Window(1, 5, "stop-A", "north", True)
+        self.stock.schedule(self.slot)
+        self.a = Arrival("T", Lot("A", "field", "crop", True, 50), self.slot, "C")
+
+    def test_receipt(self):
+        self.assertEqual(self.stock.receive(self.a, 5), "ON_BOARD")
+        self.assertEqual(self.stock.receive(self.a, 6), "REPLAY")
+        new = replace(self.a.lot, code="B")
+        for conflict in (replace(self.a, trip="U", confirmation="D"),
+                         replace(self.a, lot=new, confirmation="D"),
+                         replace(self.a, lot=new, trip="U")):
+            self.assertEqual(self.stock.receive(conflict, 5), "CONFLICT")
+        self.assertIsNone(self.stock.received("B"))
+        self.assertEqual(self.stock.received("A"), self.a)
+
+    def test_move(self):
+        moved = replace(self.slot, revision=2, position="stop-B")
+        self.assertTrue(self.stock.schedule(moved))
+        self.assertFalse(self.stock.schedule(self.slot))
+        self.assertEqual(self.stock.receive(self.a, 5), "WINDOW_HOLD")
+        self.assertEqual(self.stock.receive(replace(self.a, planned=moved), 5), "ON_BOARD")
+
+    def test_refusals(self):
+        for change in (dict(source="other"), dict(expires=5), dict(quality_ok=False)):
+            self.assertNotEqual(self.stock.receive(
+                replace(self.a, lot=replace(self.a.lot, **change)), 5), "ON_BOARD")
+        self.assertEqual(self.stock.receive(self.a, 4), "WINDOW_HOLD")
+        self.assertEqual(self.stock.receive(replace(self.a, confirmation=""), 5), "INVALID")
+        for n, change in enumerate((dict(open=False), dict(zone="south")), 2):
+            window = replace(self.slot, revision=n, **change)
+            self.stock.schedule(window)
+            self.assertEqual(self.stock.receive(replace(self.a, planned=window), 5), "WINDOW_HOLD")
+        self.assertIsNone(self.stock.received("A"))
