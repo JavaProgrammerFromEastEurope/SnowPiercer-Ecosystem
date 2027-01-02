@@ -20,6 +20,16 @@ TEAMS = (
     ("Smart Manufacturing", "Robotic Manufacturing", "Autonomous Construction"),
     ("Waste & Recycling", "Swarm Coordination", "Research & Development AI"),
 )
+AREAS = tuple(area for group in TEAMS for area in group) + (
+    "HIVE Station Infrastructure", "HIVE Drone Transportation",
+)
+
+
+def daily_areas(index):
+    start = 3 * (index - 1)
+    return tuple(AREAS[i % len(AREAS)] for i in range(start, start + 3))
+
+
 MONTHS = (
     "Источники и идентичность", "Жизненный цикл", "Границы доступа",
     "Свежесть наблюдений", "Повтор и конкуренция", "Отказ и восстановление",
@@ -58,7 +68,7 @@ def rows():
     number = 0
     while day <= END:
         index = (day - START).days
-        groups = TEAMS[(index - 1) % len(TEAMS)] if index else (
+        groups = daily_areas(index) if index else (
             "Integration & Operations", "TrainOS", "Security",
             "Agro simulation", "Order simulation", "Delivery simulation")
         for slot in range(len(groups) * 2):
