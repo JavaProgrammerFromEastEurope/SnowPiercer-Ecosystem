@@ -1,7 +1,7 @@
 """In-memory train factory. All times and positions are scenario inputs."""
 from dataclasses import dataclass
 
-from simulation.food import Lot, label, natural, ready
+from simulation.food import Lot, label, natural, welfare_reasons
 
 
 @dataclass(frozen=True)
@@ -60,6 +60,7 @@ class Intake:
 
     def __init__(self, registry):
         self.registry = registry
+        self._alerts = {}
         self._windows = {}
         self._received = {}
         self._trips = set()
@@ -73,6 +74,9 @@ class Intake:
             return window == previous
         self._windows[window.tick] = window
         return True
+
+    def alerts(self):
+        return tuple(self._alerts)
 
     def received(self, code):
         return self._received.get(code)
@@ -95,7 +99,10 @@ class Intake:
         if (window != self._windows.get(now) or not window.open
                 or farm.zone != window.zone):
             return "WINDOW_HOLD"
-        if not ready(lot, now, report):
+        reasons = welfare_reasons(lot, now, report)
+        if reasons:
+            self._alerts[(now, lot.code, lot.source, lot.kind, reasons)] = None
+        if reasons or not lot.eligible(now):
             return "QUALITY_HOLD"
         self._received[lot.code] = arrival
         self._trips.add(arrival.trip)

@@ -82,3 +82,20 @@ class AnimalTests(unittest.TestCase):
             self.assertEqual(self.stock.receive(self.a, 8, report), "QUALITY_HOLD")
             self.assertIsNone(self.stock.received("P"))
         self.assertEqual(self.stock.receive(self.a, 8, self.report), "ON_BOARD")
+
+    def test_alert_history(self):
+        failed = replace(self.report, health=0, water=None, sanitation=False)
+        for _ in range(2):
+            self.assertEqual(self.stock.receive(self.a, 8, failed), "QUALITY_HOLD")
+        self.assertEqual(self.stock.alerts(), (
+            (8, "P", "hen", "poultry", ("water.missing", "sanitation.violation", "health.invalid")),
+        ))
+        self.assertEqual(self.stock.receive(self.a, 8, self.report), "ON_BOARD")
+        self.assertEqual(len(self.stock.alerts()), 1)
+
+    def test_report_errors(self):
+        self.stock.receive(self.a, 8)
+        self.stock.receive(self.a, 8, replace(self.report, valid_until=8))
+        self.stock.receive(self.a, 8, replace(self.report, source="other"))
+        self.assertEqual([a[-1] for a in self.stock.alerts()],
+                         [("NO_REPORT",), ("OUTSIDE_VALIDITY",), ("WRONG_SUBJECT",)])

@@ -1,5 +1,6 @@
 """Local decision model. No hardware, real payments or external services."""
 from dataclasses import dataclass
+from typing import Optional
 
 
 def label(value):
@@ -30,25 +31,36 @@ class Welfare:
     lot: str
     observed: int
     valid_until: int
-    nutrition: bool
-    water: bool
-    sanitation: bool
-    health: bool
+    nutrition: Optional[bool]
+    water: Optional[bool]
+    sanitation: Optional[bool]
+    health: Optional[bool]
     source: str
     kind: str
 
 
-def ready(lot, now, report=None):
-    if not isinstance(lot, Lot) or not lot.eligible(now):
-        return False
+def welfare_reasons(lot, now, report):
     if lot.kind == "crop":
-        return True
-    return (isinstance(report, Welfare) and report.lot == lot.code
-            and report.source == lot.source and report.kind == lot.kind
-            and natural(report.observed) and natural(report.valid_until)
-            and report.observed <= now < report.valid_until
-            and all(x is True for x in (report.nutrition, report.water,
-                                         report.sanitation, report.health)))
+        return ()
+    if not isinstance(report, Welfare):
+        return ("NO_REPORT",)
+    if (report.lot, report.source, report.kind) != (lot.code, lot.source, lot.kind):
+        return ("WRONG_SUBJECT",)
+    if not (natural(now) and natural(report.observed) and natural(report.valid_until)
+            and report.observed <= now < report.valid_until):
+        return ("OUTSIDE_VALIDITY",)
+    reasons = []
+    for field in ("nutrition", "water", "sanitation", "health"):
+        value = getattr(report, field)
+        if value is not True:
+            status = "missing" if value is None else "violation" if value is False else "invalid"
+            reasons.append(f"{field}.{status}")
+    return tuple(reasons)
+
+
+def ready(lot, now, report=None):
+    return (isinstance(lot, Lot) and lot.eligible(now)
+            and not welfare_reasons(lot, now, report))
 
 
 @dataclass(frozen=True)
