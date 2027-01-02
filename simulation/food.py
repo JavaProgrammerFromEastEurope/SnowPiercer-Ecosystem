@@ -1,66 +1,27 @@
-"""Local decision model. No hardware, real payments or external services."""
+"""Local checkout for packaged output of the mobile factory."""
 from dataclasses import dataclass
-from typing import Optional
 
-
-def label(value):
-    return type(value) is str and bool(value.strip())
-
-
-def natural(value, minimum=0):
-    return type(value) is int and value >= minimum
+from simulation.model import Lot, Welfare, label, natural, ready
+from simulation.factory import Arrival, Farm, Intake, Registry, Window
 
 
 @dataclass(frozen=True)
-class Lot:
+class Product:
     code: str
-    source: str
-    kind: str
     quality_ok: bool
+    packaged: bool
     expires: int
 
-    def eligible(self, now):
-        return (label(self.code) and label(self.source)
-                and self.kind in ("crop", "fish", "livestock", "poultry")
-                and self.quality_ok is True and natural(now)
-                and natural(self.expires) and now < self.expires)
+    def valid(self, now):
+        return (label(self.code) and self.quality_ok is True and self.packaged is True
+                and natural(now) and natural(self.expires) and now < self.expires)
 
 
 @dataclass(frozen=True)
-class Welfare:
-    lot: str
-    observed: int
-    valid_until: int
-    nutrition: Optional[bool]
-    water: Optional[bool]
-    sanitation: Optional[bool]
-    health: Optional[bool]
-    source: str
-    kind: str
-
-
-def welfare_reasons(lot, now, report):
-    if lot.kind == "crop":
-        return ()
-    if not isinstance(report, Welfare):
-        return ("NO_REPORT",)
-    if (report.lot, report.source, report.kind) != (lot.code, lot.source, lot.kind):
-        return ("WRONG_SUBJECT",)
-    if not (natural(now) and natural(report.observed) and natural(report.valid_until)
-            and report.observed <= now < report.valid_until):
-        return ("OUTSIDE_VALIDITY",)
-    reasons = []
-    for field in ("nutrition", "water", "sanitation", "health"):
-        value = getattr(report, field)
-        if value is not True:
-            status = "missing" if value is None else "violation" if value is False else "invalid"
-            reasons.append(f"{field}.{status}")
-    return tuple(reasons)
-
-
-def ready(lot, now, report=None):
-    return (isinstance(lot, Lot) and lot.eligible(now)
-            and not welfare_reasons(lot, now, report))
+class Batch:
+    inputs: tuple[str, ...]
+    outputs: tuple[Product, ...]
+    tick: int
 
 
 @dataclass(frozen=True)
@@ -83,24 +44,77 @@ class Route:
 @dataclass(frozen=True)
 class Order:
     key: str
-    lot: Lot
+    lot: Product
     route: Route
     cents: int
     created: int
 
 
-class Market:
+class Market(Intake):
     """Single-threaded, in-memory scenario. Times are integer model ticks."""
-    def __init__(self):
+    def __init__(self, registry=None):
+        super().__init__(registry if registry is not None else Registry())
+        self._products = {}
+        self._batches = {}
+        self._used = set()
+        self._recalled = set()
         self._orders = {}
         self._paid = {}
         self._receipts = set()
         self._sent = set()
 
+    def _known(self, code):
+        return code in self._products or self.received(code) is not None
+
+    def recall(self, code):
+        if not label(code) or not self._known(code):
+            return False
+        self._recalled.add(code)
+        return True
+
+    def _released(self, code, now, reports):
+        if code in self._recalled:
+            return False
+        raw = self.received(code)
+        if raw:
+            report = reports.get(code) if isinstance(reports, dict) else reports
+            return raw.planned.tick <= now and ready(raw.lot, now, report)
+        batch = self._batches.get(code)
+        return (batch is not None and batch.tick <= now and self._products[code].valid(now)
+                and all(self._released(parent, now, reports) for parent in batch.inputs))
+
+    def produce(self, batch, reports=None):
+        """Consume inputs once. Each output represents one sealed sellable unit."""
+        if not (isinstance(batch, Batch) and natural(batch.tick)
+                and type(batch.inputs) is tuple and batch.inputs
+                and type(batch.outputs) is tuple and batch.outputs
+                and all(label(code) for code in batch.inputs)
+                and len(set(batch.inputs)) == len(batch.inputs)):
+            return False
+        reserved = {o.lot.code for o in self._orders.values()}
+        for code in batch.inputs:
+            if code in self._used or code in reserved or not self._released(code, batch.tick, reports):
+                return False
+        for item in batch.outputs:
+            if not isinstance(item, Product) or not item.valid(batch.tick) or self._known(item.code):
+                return False
+        if len({item.code for item in batch.outputs}) != len(batch.outputs):
+            return False
+        self._used.update(batch.inputs)
+        for item in batch.outputs:
+            self._products[item.code] = item
+            self._batches[item.code] = batch
+        return True
+
+    def _sellable(self, item, now, reports):
+        return (isinstance(item, Product) and item.valid(now)
+                and item == self._products.get(item.code) and item.code not in self._used
+                and self._released(item.code, now, reports))
+
     def reserve(self, order, report=None):
         if not (isinstance(order, Order) and label(order.key)
                 and natural(order.cents, 1) and isinstance(order.route, Route)
-                and order.route.available() and ready(order.lot, order.created, report)):
+                and order.route.available() and self._sellable(order.lot, order.created, report)):
             return False
         if order.key in self._orders:
             return self._orders[order.key] == order
@@ -117,7 +131,7 @@ class Market:
             return False
         if key in self._paid:
             return self._paid[key] == (receipt, now)
-        if not ready(order.lot, now, report) or receipt in self._receipts:
+        if not self._sellable(order.lot, now, report) or receipt in self._receipts:
             return False
         self._paid[key] = (receipt, now)
         self._receipts.add(receipt)
@@ -132,7 +146,7 @@ class Market:
         order = self._orders[key]
         if not natural(now) or now < self._paid[key][1]:
             return "CLOCK_HOLD"
-        if not ready(order.lot, now, report) or cold_chain_ok is not True:
+        if not self._sellable(order.lot, now, report) or cold_chain_ok is not True:
             return "QUALITY_HOLD"
         if not isinstance(route, Route) or route != order.route or not route.available():
             return "ROUTE_HOLD"
@@ -144,8 +158,14 @@ def demo():
     lot = Lot("F1", "pond-4", "fish", True, 80)
     welfare = Welfare("F1", 1, 50, True, True, True, True, "pond-4", "fish")
     route = Route("locker-2", 900, 1000, 400, 500, True)
-    order = Order("A1", lot, route, 500, 2)
     market = Market()
+    market.registry.register(Farm("pond-4", "fish", "lake", True))
+    window = Window(1, 1, "dock", "lake", True)
+    market.schedule(window)
+    market.receive(Arrival("in-1", lot, window, "ack"), 1, welfare)
+    product = Product("box", True, True, 80)
+    market.produce(Batch(("F1",), (product,), 2), welfare)
+    order = Order("A1", product, route, 500, 2)
     return dict(reserved=market.reserve(order, welfare),
                 unpaid=market.dispatch("A1", 3, route, welfare, cold_chain_ok=True),
                 paid=market.pay("A1", "mock-1", 500, 4, welfare),

@@ -1,7 +1,7 @@
 """In-memory train factory. All times and positions are scenario inputs."""
 from dataclasses import dataclass
 
-from simulation.food import Lot, label, natural, welfare_reasons
+from simulation.model import Lot, label, natural, welfare_reasons
 
 
 @dataclass(frozen=True)
@@ -81,6 +81,9 @@ class Intake:
     def received(self, code):
         return self._received.get(code)
 
+    def _known(self, code):
+        return self.received(code) is not None
+
     def receive(self, arrival, now, report=None):
         if not (isinstance(arrival, Arrival) and label(arrival.trip)
                 and label(arrival.confirmation) and natural(now)
@@ -93,7 +96,7 @@ class Intake:
         previous = self.received(lot.code)
         if previous == arrival:
             return "REPLAY"
-        if previous or arrival.trip in self._trips or arrival.confirmation in self._confirmations:
+        if self._known(lot.code) or arrival.trip in self._trips or arrival.confirmation in self._confirmations:
             return "CONFLICT"
         window = arrival.planned
         if (window != self._windows.get(now) or not window.open

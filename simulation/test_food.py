@@ -36,10 +36,23 @@ class ChainTests(unittest.TestCase):
                     {"allowed": False}, {"capacity_g": True}, {"destination": ""}):
             self.assertFalse(replace(self.route, **bad).available())
 
-    order = f.Order("order-A", LOT, route, 450, 20)
+    box = f.Product("box", True, True, 100)
+    order = f.Order("order-A", box, route, 450, 20)
+
+    def stocked(self):
+        market = f.Market()
+        slot = f.Window(1, 12, "dock", "zone", True)
+        market.schedule(slot)
+        crop = f.Lot("L2", "field", "crop", True, 100)
+        for lot in (LOT, crop):
+            market.registry.register(f.Farm(lot.source, lot.kind, "zone", True))
+            event = f.Arrival("trip"+lot.code, lot, slot, "ack"+lot.code)
+            self.assertEqual(market.receive(event, 12, self.report), "ON_BOARD")
+        self.assertTrue(market.produce(f.Batch(("L1",), (self.box,), 15), self.report))
+        return market
 
     def test_inventory(self):
-        market = f.Market()
+        market = self.stocked()
         self.assertFalse(market.reserve(self.order))
         self.assertFalse(market.reserve(replace(self.order, cents=0), self.report))
         closed = replace(self.route, allowed=False)
@@ -50,7 +63,7 @@ class ChainTests(unittest.TestCase):
         self.assertFalse(market.reserve(replace(self.order, cents=50), self.report))
 
     def test_pay(self):
-        m = f.Market()
+        m = self.stocked()
         self.assertTrue(m.reserve(self.order, self.report))
         for args in (("bad", "R", 450, 25), ("order-A", "R", 449, 25),
                      ("order-A", "", 450, 25), ("order-A", "R", 450, 19),
@@ -59,7 +72,8 @@ class ChainTests(unittest.TestCase):
         for _ in range(2):
             self.assertTrue(m.pay("order-A", "R", 450, 25, self.report))
         self.assertFalse(m.pay("order-A", "R2", 450, 25, self.report))
-        crop = replace(LOT, code="L2", kind="crop")
+        crop = replace(self.box, code="plant")
+        self.assertTrue(m.produce(f.Batch(("L2",), (crop,), 16)))
         self.assertTrue(m.reserve(replace(self.order, key="B", lot=crop)))
         self.assertFalse(m.pay("B", "R", 450, 26))
 
@@ -70,7 +84,7 @@ class ChainTests(unittest.TestCase):
                                         operationalReady=False))
 
     def test_revalidate(self):
-        market = f.Market()
+        market = self.stocked()
         self.assertTrue(market.reserve(self.order, self.report))
         self.assertTrue(market.pay("order-A", "R", 450, 25, self.report))
         for now, route, event in [
@@ -81,3 +95,34 @@ class ChainTests(unittest.TestCase):
         ]:
             self.assertEqual(market.dispatch("order-A", now, route, self.report,
                                              cold_chain_ok=True), event)
+
+    def test_factory_gate(self):
+        m = self.stocked()
+        for item in (LOT, replace(self.box, expires=110), replace(self.box, code="fake")):
+            self.assertFalse(m.reserve(replace(self.order, lot=item), self.report))
+        self.assertFalse(m.reserve(replace(self.order, created=14), self.report))
+        plant = replace(self.box, code="plant")
+        for item in (replace(plant, quality_ok=1), replace(plant, packaged=False), self.box):
+            self.assertFalse(m.produce(f.Batch(("L2",), (item,), 16)))
+        for inputs in (("absent",), ("L2", "L2"), ("L1",)):
+            self.assertFalse(m.produce(f.Batch(inputs, (plant,), 16), self.report))
+        self.assertTrue(m.produce(f.Batch(("L2",), (plant,), 16)))
+        self.assertTrue(m.reserve(self.order, self.report))
+        self.assertFalse(m.produce(f.Batch(("box",), (replace(plant, code="X"),), 21), self.report))
+
+    def test_recall_gates(self):
+        for code in ("L1", "box"):
+            m = self.stocked()
+            self.assertFalse(m.recall("unknown"))
+            self.assertTrue(m.recall(code))
+            self.assertFalse(m.reserve(self.order, self.report))
+            m = self.stocked()
+            self.assertTrue(m.reserve(self.order, self.report))
+            self.assertTrue(m.recall(code))
+            self.assertFalse(m.pay("order-A", "R", 450, 25, self.report))
+            m = self.stocked()
+            self.assertTrue(m.reserve(self.order, self.report))
+            self.assertTrue(m.pay("order-A", "R", 450, 25, self.report))
+            self.assertTrue(m.recall(code))
+            self.assertEqual(m.dispatch("order-A", 26, self.route, self.report,
+                                        cold_chain_ok=True), "QUALITY_HOLD")
