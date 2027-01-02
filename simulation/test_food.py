@@ -126,3 +126,36 @@ class ChainTests(unittest.TestCase):
             self.assertTrue(m.recall(code))
             self.assertEqual(m.dispatch("order-A", 26, self.route, self.report,
                                         cold_chain_ok=True), "QUALITY_HOLD")
+
+    def test_trace_split_merge_and_replay(self):
+        m = self.stocked()
+        a, b, c, d, e = (replace(self.box, code=x) for x in "abcde")
+        reports = {"L1": self.report}
+        self.assertTrue(m.produce(f.Batch(("box",), (a, b, c), 16), reports))
+        self.assertTrue(m.produce(f.Batch(("b", "c"), (d,), 17), reports))
+        self.assertTrue(m.produce(f.Batch(("L2",), (e,), 17)))
+        for item in (a, d, e):
+            key = "order-" + item.code
+            self.assertTrue(m.reserve(replace(self.order, key=key, lot=item), reports))
+            self.assertTrue(m.pay(key, "r-" + key, 450, 21, reports))
+        self.assertEqual(m.dispatch("order-a", 22, self.route, reports,
+                                    cold_chain_ok=True), "SIMULATED_DISPATCH")
+        for _ in range(2):
+            self.assertTrue(m.recall("L1"))
+        self.assertEqual(m.recall_log(), (
+            f.Recall("L1", ("L1", "a", "b", "box", "c", "d"),
+                     ("order-a", "order-d"), ("order-a",)),
+        ))
+        self.assertEqual(m.dispatch("order-d", 23, self.route, reports,
+                                    cold_chain_ok=True), "QUALITY_HOLD")
+        self.assertEqual(m.dispatch("order-e", 23, self.route, reports,
+                                    cold_chain_ok=True), "SIMULATED_DISPATCH")
+
+    def test_recalled_input_cannot_gain_children(self):
+        m = self.stocked()
+        self.assertTrue(m.recall("box"))
+        self.assertFalse(m.produce(f.Batch(("box", "L2"), (replace(self.box, code="a"),), 18),
+                                   self.report))
+        self.assertTrue(m.recall("box"))
+        self.assertFalse(m.recall("a"))
+        self.assertEqual(m.recall_log(), (f.Recall("box", ("box",), (), ()),))

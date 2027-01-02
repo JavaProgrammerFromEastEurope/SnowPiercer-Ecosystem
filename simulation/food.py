@@ -50,6 +50,14 @@ class Order:
     created: int
 
 
+@dataclass(frozen=True)
+class Recall:
+    source_code: str
+    affected_codes: tuple[str, ...]
+    orders: tuple[str, ...]
+    dispatched: tuple[str, ...]
+
+
 class Market(Intake):
     """Single-threaded, in-memory scenario. Times are integer model ticks."""
     def __init__(self, registry=None):
@@ -57,7 +65,8 @@ class Market(Intake):
         self._products = {}
         self._batches = {}
         self._used = set()
-        self._recalled = set()
+        self._recalled = {}
+        self._children = {}
         self._orders = {}
         self._paid = {}
         self._receipts = set()
@@ -66,22 +75,48 @@ class Market(Intake):
     def _known(self, code):
         return code in self._products or self.received(code) is not None
 
+    def recall_log(self):
+        return tuple(self._recalled.values())
+
     def recall(self, code):
+        """Freeze affected orders at first notice, including prior dispatches."""
         if not label(code) or not self._known(code):
             return False
-        self._recalled.add(code)
+        if code in self._recalled:
+            return True
+        affected = set()
+        pending = [code]
+        while pending:
+            current = pending.pop()
+            if current not in affected:
+                affected.add(current)
+                pending.extend(self._children.get(current, ()))
+        keys = tuple(sorted(k for k, o in self._orders.items() if o.lot.code in affected))
+        self._recalled[code] = Recall(code, tuple(sorted(affected)), keys,
+                                      tuple(k for k in keys if k in self._sent))
         return True
 
     def _released(self, code, now, reports):
-        if code in self._recalled:
-            return False
-        raw = self.received(code)
-        if raw:
-            report = reports.get(code) if isinstance(reports, dict) else reports
-            return raw.planned.tick <= now and ready(raw.lot, now, report)
-        batch = self._batches.get(code)
-        return (batch is not None and batch.tick <= now and self._products[code].valid(now)
-                and all(self._released(parent, now, reports) for parent in batch.inputs))
+        pending = [code]
+        checked = set()
+        while pending:
+            current = pending.pop()
+            if current in checked:
+                continue
+            checked.add(current)
+            if current in self._recalled:
+                return False
+            raw = self.received(current)
+            if raw:
+                report = reports.get(current) if isinstance(reports, dict) else reports
+                if raw.planned.tick > now or not ready(raw.lot, now, report):
+                    return False
+            else:
+                batch = self._batches.get(current)
+                if not batch or batch.tick > now or not self._products[current].valid(now):
+                    return False
+                pending.extend(batch.inputs)
+        return True
 
     def produce(self, batch, reports=None):
         """Consume inputs once. Each output represents one sealed sellable unit."""
@@ -101,6 +136,9 @@ class Market(Intake):
         if len({item.code for item in batch.outputs}) != len(batch.outputs):
             return False
         self._used.update(batch.inputs)
+        children = tuple(item.code for item in batch.outputs)
+        for parent in batch.inputs:
+            self._children[parent] = children
         for item in batch.outputs:
             self._products[item.code] = item
             self._batches[item.code] = batch
