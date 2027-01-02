@@ -34,6 +34,8 @@ class Welfare:
     water: bool
     sanitation: bool
     health: bool
+    source: str
+    kind: str
 
 
 def ready(lot, now, report=None):
@@ -42,6 +44,7 @@ def ready(lot, now, report=None):
     if lot.kind == "crop":
         return True
     return (isinstance(report, Welfare) and report.lot == lot.code
+            and report.source == lot.source and report.kind == lot.kind
             and natural(report.observed) and natural(report.valid_until)
             and report.observed <= now < report.valid_until
             and all(x is True for x in (report.nutrition, report.water,
@@ -127,7 +130,7 @@ class Market:
 
 def demo():
     lot = Lot("F1", "pond-4", "fish", True, 80)
-    welfare = Welfare("F1", 1, 50, True, True, True, True)
+    welfare = Welfare("F1", 1, 50, True, True, True, True, "pond-4", "fish")
     route = Route("locker-2", 900, 1000, 400, 500, True)
     order = Order("A1", lot, route, 500, 2)
     market = Market()

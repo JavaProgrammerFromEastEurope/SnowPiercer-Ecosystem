@@ -2,7 +2,7 @@ import unittest
 from dataclasses import replace
 
 from simulation.factory import Arrival, Farm, Intake, Registry, Window
-from simulation.food import Lot
+from simulation.food import Lot, Welfare
 
 
 class SourceTests(unittest.TestCase):
@@ -64,3 +64,21 @@ class IntakeTests(unittest.TestCase):
             self.stock.schedule(window)
             self.assertEqual(self.stock.receive(replace(self.a, planned=window), 5), "WINDOW_HOLD")
         self.assertIsNone(self.stock.received("A"))
+
+
+class AnimalTests(unittest.TestCase):
+    def setUp(self):
+        registry = Registry()
+        registry.register(Farm("hen", "poultry", "east", True))
+        self.stock = Intake(registry)
+        slot = Window(1, 8, "platform", "east", True)
+        self.stock.schedule(slot)
+        self.a = Arrival("T", Lot("P", "hen", "poultry", True, 50), slot, "C")
+        self.report = Welfare("P", 4, 10, True, True, True, True, "hen", "poultry")
+
+    def test_scoped_report(self):
+        for field in ("source", "kind", "lot"):
+            report = replace(self.report, **{field: "other"})
+            self.assertEqual(self.stock.receive(self.a, 8, report), "QUALITY_HOLD")
+            self.assertIsNone(self.stock.received("P"))
+        self.assertEqual(self.stock.receive(self.a, 8, self.report), "ON_BOARD")

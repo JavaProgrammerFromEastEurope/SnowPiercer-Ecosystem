@@ -18,13 +18,15 @@ class ChainTests(unittest.TestCase):
         self.assertTrue(f.ready(replace(LOT, kind="crop"), 20))
         self.assertTrue(f.ready(LOT, 20, self.report))
         for bad in (None, replace(self.report, lot="other"),
+                    replace(self.report, source="other"),
+                    replace(self.report, kind="poultry"),
                     replace(self.report, observed=21),
                     replace(self.report, valid_until=20)):
             self.assertFalse(f.ready(LOT, 20, bad))
         for field in ("health", "water", "nutrition", "sanitation"):
             self.assertFalse(f.ready(LOT, 20, replace(self.report, **{field: 0})))
 
-    report = f.Welfare("L1", 10, 80, True, True, True, True)
+    report = f.Welfare("L1", 10, 80, True, True, True, True, "farm-1", "fish")
 
     route = f.Route("station", 200, 200, 500, 500, True)
 
